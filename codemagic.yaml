@@ -1,6 +1,6 @@
 workflows:
   android-workflow:
-    name: Codemagic App Android
+    name: Android Workflow
     max_build_duration: 60
     instance_type: mac_mini_m2
     environment:
@@ -8,8 +8,9 @@ workflows:
       xcode: latest
       cocoapods: default
     scripts:
-      - name: Get packages
+      - name: Create Android project
         script: |
+          flutter create . --platforms=android
           flutter pub get
       - name: Build APK
         script: |
