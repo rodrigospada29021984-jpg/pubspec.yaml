@@ -45,8 +45,8 @@ class _HomeState extends State<Home> {
     });
     try {
       final res = await http.get(
-        Uri.parse("https://api.codemagic.io/apps"),
-        headers: {"x-auth-token": token},
+      Uri.parse("https://api.codemagic.io/builds?appId=$appId"),
+      headers: {"x-auth-token": token},
       );
       if (res.statusCode != 200) {
         setState(() => mensaje = "Error de Token. Usa el nuevo.");
