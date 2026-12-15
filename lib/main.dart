@@ -11,12 +11,13 @@ class Home extends StatefulWidget {
 }
 
 class _HomeState extends State<Home> {
+  final _scaffoldKey = GlobalKey<ScaffoldState>(); // <-- NUEVO: para abrir el menú
   final tokenCtrl = TextEditingController();
   List<dynamic> apps = [];
   List<dynamic> builds = [];
   bool cargando = false;
   String mensaje = "Pegá tu token y tocá Cargar";
-  int tab = 0; // 0 = Applications, 1 = Builds
+  int tab = 0;
 
   String timeAgo(String? iso) {
     if (iso == null || iso.isEmpty) return "";
@@ -53,7 +54,6 @@ class _HomeState extends State<Home> {
         }
       }
       todos.sort((a, b) => (b["createdAt"] ?? "").toString().compareTo((a["createdAt"] ?? "").toString()));
-      // Calcular ultimo build por app para la pantalla Applications
       for (var app in listaApps) {
         final misBuilds = todos.where((b) => b["appIdReal"] == app["_id"].toString()).toList();
         app["ultimoBuild"] = misBuilds.isNotEmpty ? misBuilds[0] : null;
@@ -66,21 +66,43 @@ class _HomeState extends State<Home> {
     setState(() => cargando = false);
   }
 
+  // --- CORREGIDO: ahora entiende workflows como Mapa o Lista ---
   Future<void> iniciarBuild(String appId) async {
     final token = tokenCtrl.text.trim();
-    // Busca el workflow de esa app
-    final app = apps.firstWhere((a) => a["_id"].toString() == appId);
-    final wfs = app["workflows"] as List? ?? [];
-    if (wfs.isEmpty) { setState(() => mensaje = "Esta app no tiene workflow"); return; }
-    final wfId = wfs[0]["_id"]?.toString() ?? wfs[0]["name"]?.toString();
-    setState(() => mensaje = "Iniciando build...");
+    if (token.isEmpty) { setState(() => mensaje = "Pegá el token primero"); return; }
+
+    final app = apps.firstWhere((a) => a["_id"].toString() == appId, orElse: () => null);
+    if (app == null) return;
+
+    String? wfId;
+    final dynamic wfs = app["workflows"];
+    if (wfs is Map && wfs.isNotEmpty) {
+      wfId = wfs.keys.first.toString(); // <-- En Codemagic la KEY es el workflowId
+    } else if (wfs is List && wfs.isNotEmpty) {
+      wfId = wfs[0]["_id"]?.toString() ?? wfs[0]["id"]?.toString() ?? wfs[0]["name"]?.toString();
+    }
+
+    if (wfId == null || wfId.isEmpty) { setState(() => mensaje = "Esta app no tiene workflow"); return; }
+
+    // Usa la rama del último build, si no, usa "main"
+    String branch = "main";
+    final ultimo = app["ultimoBuild"];
+    if (ultimo != null && (ultimo["branch"]?.toString().isNotEmpty ?? false)) {
+      branch = ultimo["branch"].toString();
+    }
+
+    setState(() => mensaje = "Iniciando build en $branch...");
     try {
-      final res = await http.post(Uri.parse("https://api.codemagic.io/builds"), headers: {"x-auth-token": token, "Content-Type": "application/json"}, body: jsonEncode({"appId": appId, "workflowId": wfId, "branch": "main"}));
+      final res = await http.post(
+        Uri.parse("https://api.codemagic.io/builds"),
+        headers: {"x-auth-token": token, "Content-Type": "application/json"},
+        body: jsonEncode({"appId": appId, "workflowId": wfId, "branch": branch}),
+      );
       if (res.statusCode == 200 || res.statusCode == 201) {
-        setState(() => mensaje = "Build iniciado");
+        setState(() => mensaje = "Build iniciado ✅");
         await cargar();
       } else {
-        setState(() => mensaje = "No se pudo iniciar. Código: ${res.statusCode}");
+        setState(() => mensaje = "No se pudo iniciar. Código: ${res.statusCode} - ${res.body}");
       }
     } catch (_) { setState(() => mensaje = "Error al iniciar"); }
   }
@@ -92,18 +114,48 @@ class _HomeState extends State<Home> {
     const azul = Color(0xFF0B5CFF);
 
     return Scaffold(
+      key: _scaffoldKey,
       backgroundColor: fondo,
+      // --- NUEVO: EL MENÚ LATERAL ---
+      drawer: Drawer(
+        backgroundColor: tarjeta,
+        child: ListView(
+          children: [
+            const DrawerHeader(
+              decoration: BoxDecoration(color: Color(0xFF0B0F16)),
+              child: Text("codemagic", style: TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.bold)),
+            ),
+            ListTile(
+              leading: const Icon(Icons.apps, color: Colors.white),
+              title: const Text("Applications", style: TextStyle(color: Colors.white)),
+              onTap: () { Navigator.pop(context); setState(() => tab = 0); },
+            ),
+            ListTile(
+              leading: const Icon(Icons.build, color: Colors.white),
+              title: const Text("Builds", style: TextStyle(color: Colors.white)),
+              onTap: () { Navigator.pop(context); setState(() => tab = 1); },
+            ),
+            ListTile(
+              leading: const Icon(Icons.refresh, color: Colors.white),
+              title: const Text("Recargar", style: TextStyle(color: Colors.white)),
+              onTap: () { Navigator.pop(context); cargar(); },
+            ),
+          ],
+        ),
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            // LOGO como en Codemagic
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
               const Text("codemagic", style: TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.bold, letterSpacing: -0.5)),
-              Container(padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: tarjeta, borderRadius: BorderRadius.circular(10)), child: const Icon(Icons.menu, color: Colors.white)),
+              // --- CORREGIDO: ahora sí es botón y abre el Drawer ---
+              GestureDetector(
+                onTap: () => _scaffoldKey.currentState?.openDrawer(),
+                child: Container(padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: tarjeta, borderRadius: BorderRadius.circular(10)), child: const Icon(Icons.menu, color: Colors.white)),
+              ),
             ]),
             const SizedBox(height: 28),
-            // TITULO
             Row(children: [
               GestureDetector(onTap: () => setState(() => tab = 0), child: Text("Applications", style: TextStyle(color: tab == 0 ? Colors.white : Colors.white38, fontSize: 30, fontWeight: FontWeight.bold))),
               const SizedBox(width: 16),
@@ -112,7 +164,6 @@ class _HomeState extends State<Home> {
             const SizedBox(height: 6),
             Text(tab == 0 ? "Overview of your apps" : mensaje, style: const TextStyle(color: Colors.white54, fontSize: 16)),
             const SizedBox(height: 16),
-            // TOKEN + BOTON CARGAR
             TextField(controller: tokenCtrl, obscureText: true, style: const TextStyle(color: Colors.white), decoration: InputDecoration(labelText: "Token API Codemagic", labelStyle: const TextStyle(color: Colors.white54), filled: true, fillColor: tarjeta, border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none))),
             const SizedBox(height: 12),
             Row(children: [
@@ -121,9 +172,9 @@ class _HomeState extends State<Home> {
               Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: tarjeta, borderRadius: BorderRadius.circular(12)), child: const Icon(Icons.search, color: Colors.white)),
             ]),
             const SizedBox(height: 20),
+            Text(mensaje, style: const TextStyle(color: Colors.white54, fontSize: 14)),
             const Divider(color: Colors.white12),
             const SizedBox(height: 20),
-
             if (tab == 0) ...[
               if (apps.isEmpty && !cargando) const Center(child: Padding(padding: EdgeInsets.all(20), child: Text("Pegá tu token y tocá Cargar para ver tus apps", style: TextStyle(color: Colors.white54), textAlign: TextAlign.center))),
               if (cargando) const Center(child: CircularProgressIndicator(color: Colors.white)),
@@ -151,7 +202,6 @@ class _HomeState extends State<Home> {
                 );
               }).toList(),
             ],
-
             if (tab == 1) ...[
               if (builds.isEmpty && !cargando) const Text("Sin builds", style: TextStyle(color: Colors.white54)),
               ...builds.map((b) {
