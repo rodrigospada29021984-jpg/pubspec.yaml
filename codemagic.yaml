@@ -12,6 +12,20 @@ workflows:
         script: |
           flutter create . --platforms=android
           flutter pub get
+      - name: Dar permiso de internet
+        script: |
+          cat > /tmp/fix.py << 'PY'
+          import pathlib
+          p = pathlib.Path('android/app/src/main/AndroidManifest.xml')
+          t = p.read_text()
+          if 'INTERNET' not in t:
+              t = t.replace('<application', '<uses-permission android:name="android.permission.INTERNET" />\n    <application')
+              p.write_text(t)
+              print('Permiso agregado')
+          else:
+              print('Ya tenia permiso')
+          PY
+          python3 /tmp/fix.py
       - name: Build APK
         script: |
           flutter build apk --release
