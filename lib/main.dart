@@ -45,7 +45,7 @@ class _HomeState extends State<Home> {
     });
     try {
       final res = await http.get(
-        Uri.parse("https://api.codemagic.io/apps"),
+      Uri.parse("https://api.codemagic.io/builds?appId=$appId"),
         headers: {"x-auth-token": token},
       );
       if (res.statusCode != 200) {
