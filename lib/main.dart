@@ -45,8 +45,8 @@ class _HomeState extends State<Home> {
     });
     try {
       final res = await http.get(
-      Uri.parse("https://api.codemagic.io/builds?appId=$appId"),
-      headers: {"x-auth-token": token},
+        Uri.parse("https://api.codemagic.io/apps"),
+        headers: {"x-auth-token": token},
       );
       if (res.statusCode != 200) {
         setState(() => mensaje = "Error de Token. Usa el nuevo.");
@@ -62,8 +62,8 @@ class _HomeState extends State<Home> {
       }
       List<dynamic> todos = [];
       for (var app in apps) {
-        final appId = app["_id"];
-        final appName = app["appName"] ?? "App";
+        final String appId = app["_id"].toString();
+        final String appName = (app["appName"] ?? "App").toString();
         final res2 = await http.get(
           Uri.parse("https://api.codemagic.io/apps/$appId/builds"),
           headers: {"x-auth-token": token},
