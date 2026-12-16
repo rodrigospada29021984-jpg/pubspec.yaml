@@ -568,4 +568,193 @@ class _HomeState extends State<Home> {
                   ),
                   const SizedBox(width: 16),
                   GestureDetector(
+                                      onTap: () => setState(() {
+                      tab = 1;
+                    }),
+                    child: Text('Builds', style: TextStyle(color: tab == 1 ? Colors.white : Colors.white38, fontSize: 30, fontWeight: FontWeight.bold)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(tituloTab, style: const TextStyle(color: Colors.white54, fontSize: 16)),
+              const SizedBox(height: 16),
+              TextField(
+                controller: tokenCtrl,
+                obscureText: true,
+                style: const TextStyle(color: Colors.white),
+                decoration: InputDecoration(
+                  labelText: 'Token API Codemagic',
+                  labelStyle: const TextStyle(color: Colors.white54),
+                  filled: true,
+                  fillColor: tarjeta,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: cargando ? null : cargar,
+                      style: ElevatedButton.styleFrom(backgroundColor: azul, foregroundColor: Colors.white),
+                      child: Text(cargando ? 'Cargando...' : 'Cargar'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  GestureDetector(
+                    onTap: () => setState(() {
+                      mostrandoBusqueda = !mostrandoBusqueda;
+                    }),
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(color: tarjeta, borderRadius: BorderRadius.circular(12)),
+                      child: const Icon(Icons.search, color: Colors.white),
+                    ),
+                  ),
+                ],
+              ),
+              if (mostrandoBusqueda)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: TextField(
+                    controller: searchCtrl,
+                    onChanged: (_) => setState(() {}),
+                    style: const TextStyle(color: Colors.white),
+                    decoration: const InputDecoration(
+                      hintText: 'Buscar app por nombre...',
+                      hintStyle: TextStyle(color: Colors.white38),
+                      filled: true,
+                      fillColor: Color(0xFF1A2230),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 20),
+              Text(mensaje, style: const TextStyle(color: Colors.white54, fontSize: 14)),
+              const Divider(color: Colors.white12),
+              const SizedBox(height: 20),
+              if (tab == 0) ...[
+                if (apps.isEmpty && !cargando)
+                  const Center(child: Text('Pega tu token y toca Cargar', style: TextStyle(color: Colors.white54))),
+                if (cargando) const Center(child: CircularProgressIndicator(color: Colors.white)),
+                ...appsFiltradas.map((app) {
+                  dynamic ultimo = app['ultimoBuild'];
+                  String estado = (app['ultimoEstado'] ?? '').toString();
+                  bool esVerde = estado == 'finished';
+                  String nombreApp = (app['appName'] ?? '').toString();
+                  String ultimoTxt = 'Last build: -';
+                  if (ultimo != null) {
+                    ultimoTxt = 'Last build: ' + timeAgo(ultimo['createdAt']?.toString());
+                  }
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 16),
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: tarjeta,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border(left: BorderSide(color: esVerde ? Colors.green : Colors.white12, width: 5)),
+                    ),
+                    child: Column(
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const SizedBox(width: 40),
+                            Container(
+                              width: 58,
+                              height: 58,
+                              decoration: const BoxDecoration(color: Color(0xFF1E90FF), shape: BoxShape.circle),
+                              child: const Icon(Icons.layers, color: Colors.white, size: 32),
+                            ),
+                            GestureDetector(
+                              onTap: () => abrirSettings(app),
+                              child: Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(color: Colors.black26, borderRadius: BorderRadius.circular(10)),
+                                child: const Icon(Icons.settings, color: Colors.white70),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        Text(nombreApp, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 4),
+                        Text(ultimoTxt, style: const TextStyle(color: Colors.white54, fontSize: 14)),
+                        const SizedBox(height: 18),
+                        ElevatedButton(
+                          onPressed: () => mostrarDialogoStartBuild(app),
+                          style: ElevatedButton.styleFrom(backgroundColor: azul, foregroundColor: Colors.white),
+                          child: const Text('Start new build'),
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+              ],
+              if (tab == 1) ...[
+                if (builds.isEmpty && !cargando) const Text('Sin builds', style: TextStyle(color: Colors.white54)),
+                ...builds.map((b) {
+                  String estadoB = (b['status'] ?? '').toString();
+                  String nombreB = (b['appName'] ?? 'App').toString();
+                  String numB = '';
+                  if (b['build'] != null) {
+                    numB = b['build'].toString();
+                  } else if (b['buildId'] != null) {
+                    numB = b['buildId'].toString();
+                  }
+                  String ramaB = (b['branch'] ?? '').toString();
+                  String fechaB = timeAgo(b['createdAt']?.toString());
+                  Color colorE = Colors.orange;
+                  if (estadoB == 'finished') {
+                    colorE = Colors.green;
+                  }
+                  if (estadoB == 'failed') {
+                    colorE = Colors.red;
+                  }
+                  String linea1 = nombreB + ' - Build ' + numB;
+                  String linea2 = estadoB + ' - ' + ramaB;
+                  return GestureDetector(
+                    onTap: () => abrirDetalleBuild(b),
+                    child: Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(color: tarjeta, borderRadius: BorderRadius.circular(14)),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(linea1, style: const TextStyle(color: Colors.white, fontSize: 18)),
+                          const SizedBox(height: 4),
+                          Text(linea2, style: TextStyle(color: colorE, fontSize: 15)),
+                          Text(fechaB, style: const TextStyle(color: Colors.white38, fontSize: 13)),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+              ],
+              if (tab == 2) ...[
+                const Text('Teams', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 8),
+                const Text('Toca una app para entrar a sus Settings.', style: TextStyle(color: Colors.white54)),
+                const SizedBox(height: 16),
+                ...apps.map((app) {
+                  String nombreT = (app['appName'] ?? '').toString();
+                  String idT = (app['_id'] ?? '').toString();
+                  return ListTile(
+                    tileColor: tarjeta,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    title: Text(nombreT, style: const TextStyle(color: Colors.white)),
+                    subtitle: Text('App ID: ' + idT, style: const TextStyle(color: Colors.white54)),
+                    trailing: const Icon(Icons.arrow_forward_ios, color: Colors.white54, size: 16),
+                    onTap: () => abrirSettings(app),
+                  );
+                }),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
                  
