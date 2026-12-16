@@ -620,7 +620,7 @@ class _HomeState extends State<Home> {
                     controller: searchCtrl,
                     onChanged: (_) => setState(() {}),
                     style: const TextStyle(color: Colors.white),
-                    decoration: const InputDecoration(
+                    decoration:  InputDecoration(
                       hintText: 'Buscar app por nombre...',
                       hintStyle: TextStyle(color: Colors.white38),
                       filled: true,
